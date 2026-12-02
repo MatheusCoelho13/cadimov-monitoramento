@@ -135,7 +135,9 @@ class Sondas
     {
         $host = config('monitoramento.dns_host') ?: parse_url((string) config('app.url'), PHP_URL_HOST);
 
-        if (! $host || empty(dns_get_record($host, DNS_A | DNS_AAAA))) {
+        // dns_get_record só pergunta aos servidores DNS: `localhost` e entradas do /etc/hosts não existem lá,
+        // então cai pro resolvedor do sistema antes de dar o DNS como fora.
+        if (! $host || (empty(dns_get_record($host, DNS_A | DNS_AAAA)) && ! gethostbynamel($host))) {
             throw new RuntimeException("DNS não resolveu {$host}");
         }
 

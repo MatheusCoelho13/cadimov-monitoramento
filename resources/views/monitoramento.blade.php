@@ -378,7 +378,7 @@
         $('#atualizadoEm').textContent = st.serieEm ? `atualizado ${st.serieEm.toLocaleTimeString('pt-BR')}` : ''
         const problemas = sv.filter((s) => s.status !== 'ok').slice(0, 5).map((s) => {
             const inc = abertas.find((i) => i.servico === s.servico)
-            return `<li>${ponto(s.status)}<span><b>${esc(s.nome)}</b> <span class="mudo">${inc ? `${esc(inc.detalhe ?? ROT[s.status])} · há ${duracao(inc.aberto_em, null)}` : ROT[s.status]}</span></span></li>`
+            return `<li>${ponto(s.status)}<span><b>${esc(s.nome)}</b> <span class="mudo">${inc ? `${esc(String(inc.detalhe ?? ROT[s.status]).replace(/[.\s]+$/, ''))} · há ${duracao(inc.aberto_em, null)}` : ROT[s.status]}</span></span></li>`
         }).join('')
         const todas = Object.values(d?.series ?? {}).flat()
         const dispGeral = todas.length ? (todas.filter((x) => x.status === 'ok').length / todas.length) * 100 : null

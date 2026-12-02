@@ -116,6 +116,8 @@ services:
   # --- de fora do PHP ---------------------------------------------------------
   mailpit:                 # SMTP :1025 (os alertas chegam aqui) e caixa de entrada em http://localhost:8326
     image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_DISABLE_RDNS: "true"   # sem reverse DNS do cliente: com DNS desatualizado o banner SMTP demora 10 s e a sonda marca o SMTP crítico
     ports: ["${MAILPIT_PORT:-8326}:8025"]
 
   prometheus:              # histórico das métricas em http://localhost:9091

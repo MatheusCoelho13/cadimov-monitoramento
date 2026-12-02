@@ -14,28 +14,16 @@ export COMPOSE_FILE := docker-compose.yml:docker-compose.email.yml
 endif
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
-.PHONY: ajuda subir parar zerar derrubar levantar carga teste logs no-ar
+.PHONY: ajuda subir parar zerar derrubar levantar carga teste logs no-ar app-no-ar
 
-# Os alvos abaixo só fazem sentido com a stack de pé; sem isso avisam em vez de ficar quietos.
+# Os alvos abaixo só fazem sentido com a stack criada; sem isso avisam em vez de ficar quietos.
+# no-ar: a stack existe (mesmo com serviços parados, senão não dá pra religar o que foi derrubado).
 no-ar:
-	@docker compose ps --status running -q app | grep -q . || { echo "A stack não está de pé. Rode antes: make subir"; exit 1; }
+	@docker compose ps -a -q | grep -q . || { echo "A stack não foi criada. Rode antes: make subir"; exit 1; }
 
-ajuda:
-	@sed -n '2,9p' Makefile | sed 's/^# \{0,1\}//'
-
-subir:
-	@chmod -R a+rX docker   # o Prometheus roda como 'nobody' e precisa ler o config
-	docker compose up -d --build
-	@echo
-	@echo "Painel       http://localhost:8000/monitoramento"
-	@echo "Alertas      http://localhost:8326   (caixa de entrada: Mailpit)"
-	@echo "Prometheus   http://localhost:9091/targets"
-
-parar:
-	docker compose down
-
-zerar:
-	docker compose down -v
+# app-no-ar: o app está rodando (carga e teste executam dentro dele).
+app-no-ar:
+	@docker compose ps --status running -q app | grep -q . || { echo "O app não está rodando. Rode: make subir (ou make levantar S=app)"; exit 1; }
 
 derrubar: no-ar
 	@test -n "$(S)" || { echo "Use: make derrubar S=<mariadb|redis|minio|mailpit|worker>"; exit 1; }
@@ -45,11 +33,11 @@ levantar: no-ar
 	@test -n "$(S)" || { echo "Use: make levantar S=<mariadb|redis|minio|mailpit|worker>"; exit 1; }
 	docker compose start $(S)
 
-carga: no-ar
+carga: app-no-ar
 	docker compose exec app php artisan monitoramento:carga $(CMD)
 
 # Força SQLite em memória: sem isso o container usaria o MariaDB da demo e o RefreshDatabase apagaria os dados.
-teste: no-ar
+teste: app-no-ar
 	docker compose exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e CACHE_STORE=array -e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e SESSION_DRIVER=array app php artisan test
 
 logs:

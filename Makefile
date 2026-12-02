@@ -14,7 +14,11 @@ export COMPOSE_FILE := docker-compose.yml:docker-compose.email.yml
 endif
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
-.PHONY: ajuda subir parar zerar derrubar levantar carga teste logs
+.PHONY: ajuda subir parar zerar derrubar levantar carga teste logs no-ar
+
+# Os alvos abaixo só fazem sentido com a stack de pé; sem isso avisam em vez de ficar quietos.
+no-ar:
+	@docker compose ps --status running -q app | grep -q . || { echo "A stack não está de pé. Rode antes: make subir"; exit 1; }
 
 ajuda:
 	@sed -n '2,9p' Makefile | sed 's/^# \{0,1\}//'
@@ -33,19 +37,19 @@ parar:
 zerar:
 	docker compose down -v
 
-derrubar:
+derrubar: no-ar
 	@test -n "$(S)" || { echo "Use: make derrubar S=<mariadb|redis|minio|mailpit|worker>"; exit 1; }
 	docker compose stop $(S)
 
-levantar:
+levantar: no-ar
 	@test -n "$(S)" || { echo "Use: make levantar S=<mariadb|redis|minio|mailpit|worker>"; exit 1; }
 	docker compose start $(S)
 
-carga:
+carga: no-ar
 	docker compose exec app php artisan monitoramento:carga $(CMD)
 
 # Força SQLite em memória: sem isso o container usaria o MariaDB da demo e o RefreshDatabase apagaria os dados.
-teste:
+teste: no-ar
 	docker compose exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e CACHE_STORE=array -e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e SESSION_DRIVER=array app php artisan test
 
 logs:

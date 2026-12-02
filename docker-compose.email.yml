@@ -4,6 +4,6 @@ services:
   mailpit:
     command:
       - --smtp-relay-config=/etc/mailpit-relay.yml
-      - --smtp-relay-matching=${MONITORAMENTO_EMAIL_REAL:?defina MONITORAMENTO_EMAIL_REAL no php/.env}
+      - --smtp-relay-matching=${MONITORAMENTO_EMAIL_REAL:?defina MONITORAMENTO_EMAIL_REAL no .env}
     volumes:
       - ./docker/mailpit-relay.yml:/etc/mailpit-relay.yml:ro

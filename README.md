@@ -8,6 +8,23 @@ Monitoramento do Cadimov em duas camadas, mais um kit de teste de carga pra vali
 | `app-interno/` | Código do monitoramento **interno** (Laravel + React): sondas, amostras por minuto, incidentes, alertas e a tela `/monitoramento`. Referência; vive dentro do app Cadimov. |
 | `teste-carga/` | `ataque.sh` + `Makefile`: dispara cenários reais (flood, brute force, MariaDB, Redis, MinIO, fila, Reverb) pra ver cards, incidentes e alertas reagindo. Só aceita alvo local. |
 
+## Rodar tudo (Cadimov + monitoramento)
+
+Dois terminais:
+
+```bash
+# 1) app Cadimov (API, Horizon, Reverb, front, scheduler) — já sobe o monitor externo junto
+cd ~/projetos/backup-suprir/cadmov-site/backend && composer run dev
+
+# 2) (opcional) kit de teste de carga a partir deste repo
+cd ~/projetos/cadimov-monitoramento/teste-carga
+export CADIMOV_DIR=~/projetos/backup-suprir/cadmov-site API_URL=http://127.0.0.1:8000
+make status
+```
+
+O monitor externo também sobe sozinho, sem o app: `cd monitoramento-externo && docker compose up -d`.
+MariaDB, Redis, MinIO e Mailpit vêm do `docker-compose.yml` do Cadimov (`docker compose up -d` na raiz dele).
+
 ## Subir o monitor externo
 
 ```bash
@@ -26,7 +43,7 @@ docker run --rm --user "$(id -u)" -v "$PWD/monitoramento-externo:/m:ro" --entryp
 
 ## Teste de carga
 
-Exige o app Cadimov rodando (lê `../backend/.env`). Exemplos:
+Exige o app Cadimov rodando (lê `backend/.env` da pasta em `CADIMOV_DIR`; sem a variável, usa `../backend`). Exemplos:
 
 ```bash
 cd teste-carga

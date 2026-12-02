@@ -27,8 +27,11 @@
 # depois pra desbanir.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Pasta do app Cadimov (a que tem backend/.env). Default: a pasta acima deste kit;
+# se o kit estiver no repo cadimov-monitoramento, aponte: CADIMOV_DIR=~/projetos/.../cadmov-site
+ROOT="${CADIMOV_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 BACKEND="$ROOT/backend"
+[ -f "$BACKEND/.env" ] || { echo "Não achei $BACKEND/.env — defina CADIMOV_DIR com o caminho do projeto Cadimov." >&2; exit 1; }
 REDE_DOCKER="cadimov"
 
 # --- config local (lida do backend/.env em runtime; nenhum segredo fica salvo aqui) ---

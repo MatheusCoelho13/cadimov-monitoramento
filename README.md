@@ -1,65 +1,90 @@
 # cadimov-monitoramento
 
-Monitoramento do Cadimov em duas camadas, mais um kit de teste de carga pra validar as duas.
+Monitoramento do Cadimov em duas camadas, mais um kit de teste de carga pra provar que funciona.
 
-| Pasta | O que é |
-|---|---|
-| `monitoramento-externo/` | Stack Docker que observa o sistema **de fora**: Prometheus, Alertmanager, Blackbox, exporters de MariaDB/Redis, Grafana (`:3300`) e Mailpit (`:8325`, caixa de entrada dos alertas). |
-| `app-interno/` | Código do monitoramento **interno** (Laravel + React): sondas, amostras por minuto, incidentes, alertas e a tela `/monitoramento`. Referência; vive dentro do app Cadimov. |
-| `teste-carga/` | `ataque.sh` + `Makefile`: dispara cenários reais (flood, brute force, MariaDB, Redis, MinIO, fila, Reverb) pra ver cards, incidentes e alertas reagindo. Só aceita alvo local. |
+```
+cadimov-monitoramento/
+├── Makefile                 comandos da raiz (make subir, make carga, ...)
+├── monitoramento-externo/   stack Docker: Prometheus, Blackbox, Alertmanager, Grafana, exporters
+├── app-interno/             código do monitor interno (Laravel + React), referência
+├── teste-carga/             ataque.sh + Makefile: flood, brute force, MariaDB, Redis, MinIO, fila, Reverb
+├── demo/                    alvo simulado (site, MariaDB, Redis, MinIO, SMTP) pra rodar sem o app
+└── docs/GABARITO.md         saída esperada de cada comando do teste de carga
+```
 
-## Rodar tudo (Cadimov + monitoramento)
+## Como executar (sem o app Cadimov)
 
-Dois terminais:
+Precisa de Docker, `make`, `mysql` (cliente) e `ab` (apache2-utils) só pro teste de carga.
 
 ```bash
-# 1) app Cadimov (API, Horizon, Reverb, front, scheduler) — já sobe o monitor externo junto
-cd ~/projetos/backup-suprir/cadmov-site/backend && composer run dev
+git clone https://github.com/MatheusCoelho13/cadimov-monitoramento.git
+cd cadimov-monitoramento
+make subir
+```
 
-# 2) (opcional) kit de teste de carga a partir deste repo
-cd ~/projetos/cadimov-monitoramento/teste-carga
+| O que | Endereço |
+|---|---|
+| Grafana (dashboard "Cadimov — Monitor externo") | http://localhost:3300 |
+| Prometheus (alvos) | http://localhost:9190/targets |
+| Alertmanager | http://localhost:9193 |
+| Alertas por e-mail (Mailpit) | http://localhost:8325 |
+| Site da demo (`/up`) | http://127.0.0.1:8000/up |
+
+Em ~30 s os 9 alvos do Prometheus ficam `up`. Aí dá pra quebrar coisas e ver o alerta:
+
+```bash
+make derrubar S=redis        # em ~1 min: alerta RedisFora, e-mail na caixa de alertas
+make levantar S=redis        # volta ao normal, chega o e-mail [RESOLVED]
+# serviços da demo: site | mariadb | redis | minio | mailpit
+```
+
+Teste de carga contra a demo (`CMD` é o comando do `ataque.sh` e seus argumentos):
+
+```bash
+make carga                               # lista os comandos
+make carga CMD=status                    # estado das sondas
+make carga CMD="flood 500 20"            # flood HTTP em /up
+make carga CMD="db-load 10 3"            # conexões presas no MariaDB
+make carga CMD="dataset 2000"            # tabela sintética + consulta sem índice
+make carga CMD="reverb-conexoes 20 3"    # sockets TCP presos na porta 8080
+```
+
+Na demo funcionam esses cinco. `storage` (precisa do bucket que o Cadimov cria), `mail`, `redis-load`, `fila`, `fila-falha`, `brute-force` e `limpar` (precisam do Laravel/artisan) só rodam com o app Cadimov de verdade.
+
+Pra desligar: `make parar` (mantém os dados) ou `make zerar` (apaga os volumes).
+
+> A demo usa as portas 8000, 8080 e 3307 (mesmas do Cadimov). Suba **uma coisa ou outra**. Se a 3307 estiver ocupada: `DB_PORT=3399 make subir`.
+
+## Como executar (com o app Cadimov)
+
+```bash
+# infra base do Cadimov (MariaDB, Redis, MinIO, Mailpit)
+cd ~/projetos/backup-suprir/cadmov-site && docker compose up -d
+
+# app completo; o `composer run dev` já sobe o monitor externo junto
+cd backend && composer run dev
+```
+
+O kit de teste de carga a partir deste repo, apontando pro app:
+
+```bash
+cd teste-carga
 export CADIMOV_DIR=~/projetos/backup-suprir/cadmov-site API_URL=http://127.0.0.1:8000
 make status
+make flood REQ=500 CONC=20
+make limpar          # desfaz tudo (ban, tabela, chaves, arquivos, jobs)
 ```
 
-O monitor externo também sobe sozinho, sem o app: `cd monitoramento-externo && docker compose up -d`.
-MariaDB, Redis, MinIO e Mailpit vêm do `docker-compose.yml` do Cadimov (`docker compose up -d` na raiz dele).
+Os exemplos de cada comando e o que deve aparecer estão em [`docs/GABARITO.md`](docs/GABARITO.md).
 
-## Subir o monitor externo
+## Como funciona
 
-```bash
-docker network create cadimov            # rede compartilhada com o app (uma vez)
-mkdir -p monitoramento-externo/secrets   # metrics-token e mysqld.cnf (não versionados)
-cd monitoramento-externo && docker compose up -d
-```
-
-Grafana: http://localhost:3300 · Prometheus: http://localhost:9190 · Alertas: http://localhost:8325
+- **Monitor interno** (`app-interno/`): uma vez por minuto o app mede 9 serviços (API, Reverb, MariaDB, Redis, Horizon, MinIO, DNS, SMTP, relógio de ponto), guarda amostras, abre e resolve incidentes e expõe as métricas em `/api/monitoramento/metrics`.
+- **Monitor externo** (`monitoramento-externo/`): sonda de fora por protocolo (HTTP, TCP, SMTP com `EHLO`, DNS, TLS), lê o MariaDB e o Redis por exporters, avalia 14 regras de alerta e manda e-mail pelo Alertmanager. Continua de pé se o site cair.
+- **Teste de carga** (`teste-carga/`): provoca falhas reais pra conferir card, incidente e e-mail. Só aceita alvo local.
 
 Testar as regras de alerta:
 
 ```bash
 docker run --rm --user "$(id -u)" -v "$PWD/monitoramento-externo:/m:ro" --entrypoint promtool prom/prometheus:v3.15.1 test rules /m/tests/alerts.test.yml
 ```
-
-## Teste de carga
-
-Exige o app Cadimov rodando (lê `backend/.env` da pasta em `CADIMOV_DIR`; sem a variável, usa `../backend`). Exemplos:
-
-```bash
-cd teste-carga
-make                                       # lista os comandos
-make status                                # estado atual das sondas
-make flood REQ=500 CONC=20                 # flood HTTP em /up
-make brute-force USUARIO=demo TENTATIVAS=35
-make mail QTD=5
-make db-load CONEXOES=10 SEGUNDOS=3
-make dataset LINHAS=2000
-make storage TOTAL_MB=20 ARQUIVO_MB=5
-make redis-load CHAVES=200 TAMANHO_KB=5
-make fila JOBS=5 SEGUNDOS_CADA=1
-make fila-falha JOBS=3
-make reverb-conexoes CONEXOES=20 SEGUNDOS=3
-make limpar                                # desfaz tudo (ban, tabela, chaves, arquivos)
-```
-
-Se a API local não estiver na `:8010`, passe `API_URL=http://127.0.0.1:8000`.

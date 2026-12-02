@@ -1,0 +1,48 @@
+# Alvo de teste: simula o Cadimov (site, MariaDB, Redis, MinIO e SMTP) pro monitor
+# externo funcionar sozinho, sem o app. NÃO suba junto com o Cadimov de verdade
+# (mesmas portas 8000, 8080 e 3307): é uma coisa ou outra.
+name: cadimov-demo
+
+services:
+  site:                      # responde /up (HTTP), :8080 (TCP do "Reverb") e as métricas do monitor interno
+    image: nginx:alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./metricas.txt:/usr/share/nginx/html/metricas.txt:ro
+    ports: ["8000:80", "8080:8080"]
+    # Sem "networks: cadimov" de propósito: o monitor sonda o site por host.docker.internal:8000
+    # (como faz com o app rodando no host). Na mesma rede do monitor, o Docker quebra essa rota
+    # (hairpin NAT) e a sonda dá timeout.
+
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: demo
+      MARIADB_DATABASE: cadimov
+      MARIADB_USER: cadimov
+      MARIADB_PASSWORD: cadimov
+    ports: ["${DB_PORT:-3307}:3306"]
+    networks:
+      cadimov: {aliases: [cadimov_mariadb]}
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      cadimov: {aliases: [cadimov_redis]}
+
+  minio:
+    image: minio/minio:latest
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: cadimov_admin
+      MINIO_ROOT_PASSWORD: cadimov_secret
+    networks: [cadimov]
+
+  mailpit:                   # SMTP :1025 que a sonda SMTP do monitor conversa
+    image: axllent/mailpit:latest
+    networks: [cadimov]
+
+networks:
+  cadimov:
+    external: true
+    name: ${REDE:-cadimov}

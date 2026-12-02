@@ -1,0 +1,10 @@
+# TYPE cadimov_servico_status gauge
+# TYPE cadimov_servico_latencia_ms gauge
+# TYPE cadimov_servico_metrica gauge
+cadimov_servico_status{servico="api"} 0
+cadimov_servico_latencia_ms{servico="api"} 12
+cadimov_servico_status{servico="horizon"} 0
+cadimov_servico_metrica{servico="horizon",nome="fila_pendente"} 0
+cadimov_servico_metrica{servico="horizon",nome="jobs_falhos_1h"} 0
+cadimov_servico_status{servico="ponto"} 0
+cadimov_servico_metrica{servico="ponto",nome="terminais_fora"} 0

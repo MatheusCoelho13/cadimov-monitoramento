@@ -71,6 +71,7 @@ services:
 networks:
   cadimov:
     external: true
+    name: ${REDE:-cadimov}
 
 volumes:
   prometheus-data:

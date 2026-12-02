@@ -1,0 +1,100 @@
+groups:
+  - name: cadimov-externo
+    rules:
+      # --- Disponibilidade (sondas de fora) ---
+      - alert: ServicoIndisponivel
+        expr: probe_success == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.servico }} indisponível"
+          description: "Sonda {{ $labels.job }} em {{ $labels.instance }} falhando há 1 min."
+
+      - alert: ServicoLento
+        expr: probe_duration_seconds{job=~"http|tcp|smtp|dns"} > 0.5 and probe_success == 1
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.servico }} lento"
+          description: "Latência de {{ $value | humanizeDuration }} em {{ $labels.instance }}."
+
+      - alert: CertificadoVencendo
+        expr: probe_ssl_earliest_cert_expiry - time() < 7 * 86400
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Certificado de {{ $labels.instance }} vence em menos de 7 dias"
+
+      # --- MariaDB ---
+      - alert: MariaDBFora
+        expr: mysql_up == 0
+        for: 1m
+        labels: {severity: critical, servico: mariadb}
+        annotations: {summary: "MariaDB fora do ar"}
+
+      - alert: MariaDBConexoesAltas
+        expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
+        for: 2m
+        labels: {severity: warning, servico: mariadb}
+        annotations:
+          summary: "MariaDB com {{ $value | humanizePercentage }} das conexões em uso"
+
+      - alert: MariaDBConsultasLentas
+        expr: rate(mysql_global_status_slow_queries[5m]) > 0.1
+        for: 5m
+        labels: {severity: warning, servico: mariadb}
+        annotations: {summary: "MariaDB com consultas lentas recorrentes"}
+
+      # --- Redis ---
+      - alert: RedisFora
+        expr: redis_up == 0
+        for: 1m
+        labels: {severity: critical, servico: redis}
+        annotations: {summary: "Redis fora do ar"}
+
+      - alert: RedisMemoriaAlta
+        expr: redis_memory_max_bytes > 0 and redis_memory_used_bytes / redis_memory_max_bytes > 0.85
+        for: 5m
+        labels: {severity: warning, servico: redis}
+        annotations: {summary: "Redis usando {{ $value | humanizePercentage }} da memória máxima"}
+
+      # --- Visão de dentro do site (Horizon e sondas internas) ---
+      - alert: SiteSemMetricas
+        expr: up{job="laravel"} == 0
+        for: 2m
+        labels: {severity: warning, servico: api}
+        annotations:
+          summary: "Não consigo ler /api/monitoramento/metrics"
+          description: "API fora, token errado ou MONITORAMENTO_METRICS_TOKEN desligado."
+
+      - alert: InternoCritico
+        expr: cadimov_servico_status == 2
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Monitor interno marca {{ $labels.servico }} como crítico"
+
+      - alert: InternoAtencao
+        expr: cadimov_servico_status == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Monitor interno marca {{ $labels.servico }} em atenção"
+
+      - alert: HorizonFilaAcumulando
+        expr: cadimov_servico_metrica{servico="horizon", nome="fila_pendente"} > 1000
+        for: 5m
+        labels: {severity: warning, servico: horizon}
+        annotations: {summary: "Fila com {{ $value }} jobs pendentes"}
+
+      - alert: HorizonJobsFalhando
+        expr: cadimov_servico_metrica{servico="horizon", nome="jobs_falhos_1h"} > 10
+        for: 5m
+        labels: {severity: warning, servico: horizon}
+        annotations: {summary: "{{ $value }} jobs falharam na última hora"}
+
+      - alert: PontoTerminalFora
+        expr: cadimov_servico_metrica{servico="ponto", nome="terminais_fora"} > 0
+        for: 5m
+        labels: {severity: warning, servico: ponto}
+        annotations: {summary: "{{ $value }} terminal(is) de ponto sem responder"}

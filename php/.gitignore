@@ -25,3 +25,6 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# credenciais do repasse de e-mail (Mailpit -> Gmail)
+/docker/mailpit-relay.yml

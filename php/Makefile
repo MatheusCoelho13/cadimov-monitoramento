@@ -8,6 +8,10 @@
 #   make parar | make zerar          para tudo | para e apaga os volumes
 #
 .DEFAULT_GOAL := ajuda
+# Se existir docker/mailpit-relay.yml, o Mailpit também repassa os alertas pro e-mail real.
+ifneq ($(wildcard docker/mailpit-relay.yml),)
+export COMPOSE_FILE := docker-compose.yml:docker-compose.email.yml
+endif
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 .PHONY: ajuda subir parar zerar derrubar levantar carga teste logs

@@ -41,7 +41,9 @@ x-php: &php
     MAIL_PORT: 1025
     MAIL_FROM_ADDRESS: monitor@cadimov.local
     MONITORAMENTO_METRICS_TOKEN: ${MONITORAMENTO_METRICS_TOKEN:-demo}
-    MONITORAMENTO_ALERTA_EMAILS: ${MONITORAMENTO_ALERTA_EMAILS:-devops@cadimov.local}
+    # sempre vai pro Mailpit (devops@cadimov.local); se MONITORAMENTO_EMAIL_REAL estiver definido, ele também
+    # recebe o alerta (o Mailpit só repassa pra fora com o override docker-compose.email.yml)
+    MONITORAMENTO_ALERTA_EMAILS: devops@cadimov.local${MONITORAMENTO_EMAIL_REAL:+,${MONITORAMENTO_EMAIL_REAL}}
 
 services:
   app:                     # painel em http://localhost:8000/monitoramento
@@ -112,7 +114,7 @@ services:
              mc mb --ignore-existing local/cadimov"
 
   # --- de fora do PHP ---------------------------------------------------------
-  mailpit:                 # SMTP :1025 (alertas) e caixa de entrada em http://localhost:8326
+  mailpit:                 # SMTP :1025 (os alertas chegam aqui) e caixa de entrada em http://localhost:8326
     image: axllent/mailpit:latest
     ports: ["${MAILPIT_PORT:-8326}:8025"]
 

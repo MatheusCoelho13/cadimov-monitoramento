@@ -11,7 +11,9 @@ php/
 ├── config/monitoramento.php     serviços, limites de latência, quem recebe alerta
 ├── tests/Feature/               testes (PHPUnit)
 ├── docker/prometheus.yml        coleta o /metrics do app
+├── docker/mailpit-relay.example.yml   modelo da config do repasse (a real não vai pro Git)
 ├── docker-compose.yml           app, scheduler, worker, mariadb, redis, minio + mailpit e prometheus
+├── docker-compose.email.yml     override opcional: Mailpit repassa o alerta pro e-mail real
 ├── Makefile                     make subir | carga | derrubar | levantar | teste | parar | zerar
 └── docs/GABARITO.md             saída esperada de cada comando do teste de carga
 ```
@@ -36,10 +38,27 @@ A primeira vez demora alguns minutos (baixa as imagens e instala o composer). De
 
 O scheduler coleta uma amostra por minuto, então o painel enche em ~1 min. Se alguma porta estiver ocupada: `APP_PORT=8001 MAILPIT_PORT=8326 PROMETHEUS_PORT=9092 make subir`.
 
+### Receber o alerta no e-mail de verdade
+
+Por padrão o alerta cai só no Mailpit (http://localhost:8326). Pra ele também chegar no seu Gmail:
+
+1. No Google, ative a verificação em duas etapas e crie uma **senha de app** em https://myaccount.google.com/apppasswords.
+2. Copie e preencha a config do repasse (o arquivo real não vai pro Git):
+   ```bash
+   cp docker/mailpit-relay.example.yml docker/mailpit-relay.yml   # coloque seu e-mail e a senha de app
+   ```
+3. Em `php/.env` (também fora do Git) coloque o endereço que recebe:
+   ```
+   MONITORAMENTO_EMAIL_REAL=seu-email@gmail.com
+   ```
+4. `make subir`. O Laravel manda o alerta pro Mailpit e o Mailpit repassa pro Gmail **só** o e-mail desse endereço; os outros ficam só na caixa local.
+
+Sem o passo 2 o `MONITORAMENTO_EMAIL_REAL` ainda recebe o alerta, mas ele fica no Mailpit.
+
 ### Quebrar algo e ver o alerta
 
 ```bash
-make derrubar S=redis     # em ~2 min: painel crítico, incidente aberto, e-mail "Redis CRÍTICO" no Mailpit
+make derrubar S=redis     # em ~2 min: painel crítico, incidente aberto, e-mail "Redis CRÍTICO" (Mailpit e, se configurado, Gmail)
 make levantar S=redis     # volta ao normal e chega o e-mail "normalizado"
 # serviços: mariadb | redis | minio | mailpit | worker
 ```

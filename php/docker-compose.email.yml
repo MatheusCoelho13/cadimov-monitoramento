@@ -1,0 +1,9 @@
+# Override opcional: faz o Mailpit repassar pro e-mail real (MONITORAMENTO_EMAIL_REAL) os alertas
+# que chegam nele. O Makefile só inclui este arquivo se docker/mailpit-relay.yml existir.
+services:
+  mailpit:
+    command:
+      - --smtp-relay-config=/etc/mailpit-relay.yml
+      - --smtp-relay-matching=${MONITORAMENTO_EMAIL_REAL:?defina MONITORAMENTO_EMAIL_REAL no php/.env}
+    volumes:
+      - ./docker/mailpit-relay.yml:/etc/mailpit-relay.yml:ro

@@ -20,7 +20,7 @@ subir:
 	docker compose up -d --build
 	@echo
 	@echo "Painel       http://localhost:8000/monitoramento"
-	@echo "Alertas      http://localhost:8325   (caixa de entrada: Mailpit)"
+	@echo "Alertas      http://localhost:8326   (caixa de entrada: Mailpit)"
 	@echo "Prometheus   http://localhost:9091/targets"
 
 parar:

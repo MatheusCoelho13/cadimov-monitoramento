@@ -112,9 +112,9 @@ services:
              mc mb --ignore-existing local/cadimov"
 
   # --- de fora do PHP ---------------------------------------------------------
-  mailpit:                 # SMTP :1025 (alertas) e caixa de entrada em http://localhost:8325
+  mailpit:                 # SMTP :1025 (alertas) e caixa de entrada em http://localhost:8326
     image: axllent/mailpit:latest
-    ports: ["${MAILPIT_PORT:-8325}:8025"]
+    ports: ["${MAILPIT_PORT:-8326}:8025"]
 
   prometheus:              # histórico das métricas em http://localhost:9091
     image: prom/prometheus:v3.15.1

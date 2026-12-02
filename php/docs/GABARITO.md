@@ -1,6 +1,6 @@
 # Gabarito: `make carga`
 
-Rodei cada cenário contra a stack em Docker (`make subir`). Abaixo está o comando, o que ele faz, **a saída que apareceu de verdade** e o que conferir no painel (http://localhost:8000/monitoramento) ou no Mailpit (http://localhost:8325). Os números são dos exemplos pequenos que usei; com os valores padrão o comportamento é o mesmo, só maior.
+Rodei cada cenário contra a stack em Docker (`make subir`). Abaixo está o comando, o que ele faz, **a saída que apareceu de verdade** e o que conferir no painel (http://localhost:8000/monitoramento) ou no Mailpit (http://localhost:8326). Os números são dos exemplos pequenos que usei; com os valores padrão o comportamento é o mesmo, só maior.
 
 Todos os comandos são `make carga CMD="<cenário> [a] [b]"`. Sem `CMD` o `make carga` lista os cenários.
 

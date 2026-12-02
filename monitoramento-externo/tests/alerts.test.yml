@@ -1,0 +1,60 @@
+rule_files: [../prometheus/alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="smtp", servico="smtp", instance="mailpit:1025"}'
+        values: '1 1 0 0 0 0'
+      - series: 'mysql_up{job="mariadb"}'
+        values: '1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ServicoIndisponivel
+        exp_alerts: []          # ainda dentro do "for: 1m"
+      - eval_time: 4m
+        alertname: ServicoIndisponivel
+        exp_alerts:
+          - exp_labels: {severity: critical, job: smtp, servico: smtp, instance: "mailpit:1025"}
+            exp_annotations:
+              summary: "smtp indisponível"
+              description: "Sonda smtp em mailpit:1025 falhando há 1 min."
+      - eval_time: 4m
+        alertname: MariaDBFora
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'cadimov_servico_status{servico="horizon"}'
+        values: '0 2 2 2 2 2'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InternoCritico
+        exp_alerts:
+          - exp_labels: {severity: critical, servico: horizon}
+            exp_annotations: {summary: "Monitor interno marca horizon como crítico"}
+
+  # Outros sites (job "sites"): caem no mesmo alerta de indisponibilidade e têm alerta de lentidão próprio.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="sites", servico="blog", site="blog", instance="https://blog.exemplo.com"}'
+        values: '1 1 0 0 0 0'
+      - series: 'probe_duration_seconds{job="sites", servico="loja", site="loja", instance="https://loja.exemplo.com"}'
+        values: '4 4 4 4 4 4 4 4'
+      - series: 'probe_success{job="sites", servico="loja", site="loja", instance="https://loja.exemplo.com"}'
+        values: '1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ServicoIndisponivel
+        exp_alerts:
+          - exp_labels: {severity: critical, job: sites, servico: blog, site: blog, instance: "https://blog.exemplo.com"}
+            exp_annotations:
+              summary: "blog indisponível"
+              description: "Sonda sites em https://blog.exemplo.com falhando há 1 min."
+      - eval_time: 7m
+        alertname: SiteLento
+        exp_alerts:
+          - exp_labels: {severity: warning, job: sites, servico: loja, site: loja, instance: "https://loja.exemplo.com"}
+            exp_annotations:
+              summary: "loja lento"
+              description: "Resposta em 4s em https://loja.exemplo.com."

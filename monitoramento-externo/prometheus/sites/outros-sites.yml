@@ -1,0 +1,9 @@
+# Sites monitorados de fora. Um arquivo .yml por site (ou vários alvos neste mesmo): o Prometheus relê
+# esta pasta sozinho a cada 1 min — não precisa reiniciar nada. Lista vazia = nenhum site extra.
+#
+# Exemplo (descomente e ajuste):
+# - targets: ["https://www.exemplo.com.br", "https://www.exemplo.com.br/api/health"]
+#   labels: {site: exemplo, servico: exemplo.com.br}
+#
+# `site` agrupa no Grafana; `servico` é o nome que aparece nos alertas.
+[]

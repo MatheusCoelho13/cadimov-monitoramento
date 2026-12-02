@@ -31,7 +31,7 @@ A primeira vez demora alguns minutos (baixa as imagens e instala o composer). De
 | O que | Endereço |
 |---|---|
 | **Painel de monitoramento** | http://localhost:8000/monitoramento |
-| Alertas por e-mail (Mailpit) | http://localhost:8325 |
+| Alertas por e-mail (Mailpit) | http://localhost:8326 |
 | Prometheus (alvos e consultas) | http://localhost:9091 |
 
 O scheduler coleta uma amostra por minuto, então o painel enche em ~1 min. Se alguma porta estiver ocupada: `APP_PORT=8001 MAILPIT_PORT=8326 PROMETHEUS_PORT=9092 make subir`.

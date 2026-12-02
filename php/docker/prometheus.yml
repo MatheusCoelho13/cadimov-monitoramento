@@ -1,0 +1,12 @@
+# Prometheus só coleta e guarda as métricas que o próprio app PHP expõe.
+# Os alertas (e-mail) e o painel são do PHP; aqui só o histórico e o explorador de consultas.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: cadimov
+    metrics_path: /api/monitoramento/metrics
+    authorization:
+      credentials: demo   # = MONITORAMENTO_METRICS_TOKEN (default de demonstração do compose)
+    static_configs:
+      - targets: ["app:8000"]

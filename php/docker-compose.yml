@@ -1,0 +1,124 @@
+# Tudo em PHP (Laravel) + infra de apoio. Só Prometheus e Mailpit são serviços "de fora".
+#   docker compose up -d --build     (ou: make subir)
+name: cadimov-monitoramento
+
+x-php: &php
+  build: .
+  working_dir: /app
+  volumes: [".:/app"]
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"   # arquivos criados no bind mount ficam seus, não de root
+  environment: &env
+    COMPOSER_HOME: /tmp/composer
+    APP_NAME: Cadimov
+    APP_ENV: local
+    APP_DEBUG: "false"
+    APP_URL: http://app:8000
+    # chave só de demonstração (não protege nada de verdade)
+    APP_KEY: ${APP_KEY:-base64:Y2FkaW1vdi1tb25pdG9yYW1lbnRvLWRlbW8ta2V5LTMy}
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: mariadb
+    DB_HOST: mariadb
+    DB_PORT: 3306
+    DB_DATABASE: cadimov
+    DB_USERNAME: cadimov
+    DB_PASSWORD: cadimov
+    REDIS_CLIENT: predis
+    REDIS_HOST: redis
+    REDIS_PREFIX: ""
+    QUEUE_CONNECTION: redis
+    CACHE_STORE: file
+    SESSION_DRIVER: file
+    FILESYSTEM_DISK: s3
+    AWS_ACCESS_KEY_ID: cadimov_admin
+    AWS_SECRET_ACCESS_KEY: cadimov_secret
+    AWS_DEFAULT_REGION: us-east-1
+    AWS_BUCKET: cadimov
+    AWS_ENDPOINT: http://minio:9000
+    AWS_URL: http://minio:9000/cadimov
+    AWS_USE_PATH_STYLE_ENDPOINT: "true"
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    MAIL_FROM_ADDRESS: monitor@cadimov.local
+    MONITORAMENTO_METRICS_TOKEN: ${MONITORAMENTO_METRICS_TOKEN:-demo}
+    MONITORAMENTO_ALERTA_EMAILS: ${MONITORAMENTO_ALERTA_EMAILS:-devops@cadimov.local}
+
+services:
+  app:                     # painel em http://localhost:8000/monitoramento
+    # php -S direto (não `artisan serve`): o serve ignora as variáveis do compose e relê o .env do disco.
+    <<: *php
+    command: sh -c "[ -d vendor ] || composer install --no-interaction --prefer-dist; php artisan migrate --force && cd public && php -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+    environment:
+      <<: *env
+      PHP_CLI_SERVER_WORKERS: 4   # várias requisições juntas (o flood e a própria sonda da API)
+    ports: ["${APP_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/up"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+    depends_on:
+      mariadb: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
+
+  scheduler:               # roda monitoramento:coletar a cada minuto
+    <<: *php
+    command: php artisan schedule:work
+    depends_on:
+      app: {condition: service_healthy}
+
+  worker:                  # processa a fila (jobs de teste de carga)
+    <<: *php
+    command: php artisan queue:work --tries=1 --sleep=1
+    depends_on:
+      app: {condition: service_healthy}
+
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: demo
+      MARIADB_DATABASE: cadimov
+      MARIADB_USER: cadimov
+      MARIADB_PASSWORD: cadimov
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: cadimov_admin
+      MINIO_ROOT_PASSWORD: cadimov_secret
+
+  minio-init:              # cria o bucket e sai
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      sh -c "until mc alias set local http://minio:9000 cadimov_admin cadimov_secret; do sleep 1; done;
+             mc mb --ignore-existing local/cadimov"
+
+  # --- de fora do PHP ---------------------------------------------------------
+  mailpit:                 # SMTP :1025 (alertas) e caixa de entrada em http://localhost:8325
+    image: axllent/mailpit:latest
+    ports: ["${MAILPIT_PORT:-8325}:8025"]
+
+  prometheus:              # histórico das métricas em http://localhost:9091
+    image: prom/prometheus:v3.15.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes: ["./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["${PROMETHEUS_PORT:-9091}:9090"]
+    depends_on: [app]

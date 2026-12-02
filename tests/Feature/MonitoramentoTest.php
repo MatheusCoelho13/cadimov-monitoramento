@@ -97,6 +97,35 @@ class MonitoramentoTest extends TestCase
         $this->getJson('/monitoramento/estado')->assertOk()->assertJsonPath('situacao', 'critico');
     }
 
+    public function test_painel_lista_no_banner_os_servicos_configurados(): void
+    {
+        $this->get('/monitoramento')->assertOk()->assertSee('MariaDB')->assertSee('MinIO (arquivos)');
+    }
+
+    public function test_dados_traz_estado_series_e_incidentes_e_recusa_fora_do_local(): void
+    {
+        MonitoramentoAmostra::create(['servico' => 'api', 'status' => 'ok', 'latencia_ms' => 10]);
+        MonitoramentoAmostra::create(['servico' => 'redis', 'status' => 'critico', 'latencia_ms' => null]);
+        MonitoramentoIncidente::create(['servico' => 'redis', 'nivel' => 'critico', 'detalhe' => 'sem resposta', 'aberto_em' => now()]);
+
+        $resposta = $this->getJson('/monitoramento/dados?horas=1')->assertOk();
+        $resposta->assertJsonPath('situacao', 'critico');
+        $resposta->assertJsonCount(1, 'series.api');
+        $resposta->assertJsonCount(1, 'incidentes');
+        $this->assertSame([], $resposta->json('series.dns')); // serviço sem amostra: série vazia, nunca ausente
+
+        $this->app['env'] = 'production';
+        $this->getJson('/monitoramento/dados')->assertForbidden();
+    }
+
+    public function test_recursos_devolve_containers_e_processos_mesmo_sem_docker(): void
+    {
+        $this->getJson('/monitoramento/recursos')->assertOk()->assertJsonStructure(['containers', 'processos']);
+
+        $this->app['env'] = 'production';
+        $this->getJson('/monitoramento/recursos')->assertForbidden();
+    }
+
     public function test_metrics_exige_token(): void
     {
         MonitoramentoAmostra::create(['servico' => 'fila', 'status' => 'ok', 'latencia_ms' => 5, 'metricas' => ['fila_pendente' => 3]]);

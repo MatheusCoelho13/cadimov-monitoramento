@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/monitoramento');
 
 Route::get('/monitoramento', [MonitoramentoController::class, 'painel']);
+Route::get('/monitoramento/dados', [MonitoramentoController::class, 'dados']);
+Route::get('/monitoramento/recursos', [MonitoramentoController::class, 'recursos']);
 Route::get('/monitoramento/estado', [MonitoramentoController::class, 'estado']);
 Route::get('/monitoramento/serie/{servico}', [MonitoramentoController::class, 'serie']);
 

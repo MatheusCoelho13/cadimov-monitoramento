@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MonitoramentoAmostra;
 use App\Models\MonitoramentoIncidente;
 use App\Support\Monitoramento\Estado;
+use App\Support\Monitoramento\Recursos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,13 +17,33 @@ use Illuminate\View\View;
  */
 class MonitoramentoController extends Controller
 {
-    private const PIOR = ['ok' => 0, 'atencao' => 1, 'critico' => 2];
-
     public function painel(): View
     {
         $this->somenteLocal();
 
         return view('monitoramento', ['servicos' => config('monitoramento.servicos')]);
+    }
+
+    /** Tudo que o painel desenha: estado atual, série de latência de cada serviço na janela e incidentes. */
+    public function dados(Request $request): JsonResponse
+    {
+        $this->somenteLocal();
+
+        $horas = min(max((int) $request->query('horas', 6), 1), 168);
+
+        return response()->json([
+            ...Estado::resumo(),
+            'series' => Estado::series($horas),
+            'incidentes' => MonitoramentoIncidente::orderByDesc('aberto_em')->limit(100)->get(),
+        ]);
+    }
+
+    /** CPU/memória ao vivo: containers do stack (se o docker estiver acessível) e processos do projeto. */
+    public function recursos(Recursos $recursos): JsonResponse
+    {
+        $this->somenteLocal();
+
+        return response()->json(['containers' => $recursos->containers(), 'processos' => $recursos->processos()]);
     }
 
     /** Estado atual: última amostra de cada serviço + incidentes recentes. */
@@ -44,7 +65,7 @@ class MonitoramentoController extends Controller
         $desatualizado = $ultimos->isEmpty() || $ultimos->max('created_at')->lt(now()->subMinutes(3));
 
         return response()->json([
-            'situacao' => $desatualizado ? 'desconhecido' : $servicos->pluck('status')->sortByDesc(fn ($s) => self::PIOR[$s])->first(),
+            'situacao' => $desatualizado ? 'desconhecido' : $servicos->pluck('status')->sortByDesc(fn ($s) => Estado::PIOR[$s])->first(),
             'servicos' => $servicos,
             'incidentes' => MonitoramentoIncidente::orderByDesc('aberto_em')->limit(20)->get(),
         ]);
@@ -77,7 +98,7 @@ class MonitoramentoController extends Controller
         $linhas = ['# TYPE cadimov_servico_status gauge', '# TYPE cadimov_servico_latencia_ms gauge', '# TYPE cadimov_servico_metrica gauge'];
 
         foreach (Estado::ultimos() as $a) {
-            $linhas[] = sprintf('cadimov_servico_status{servico="%s"} %d', $a->servico, self::PIOR[$a->status]);
+            $linhas[] = sprintf('cadimov_servico_status{servico="%s"} %d', $a->servico, Estado::PIOR[$a->status]);
 
             if ($a->latencia_ms !== null) {
                 $linhas[] = sprintf('cadimov_servico_latencia_ms{servico="%s"} %s', $a->servico, $a->latencia_ms);

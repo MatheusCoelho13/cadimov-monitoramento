@@ -4,10 +4,10 @@ Monitoramento do Cadimov em PHP (Laravel): **sondas, histórico, incidentes, e-m
 
 ```
 .
-├── app/Support/Monitoramento/   Sondas (api, mariadb, redis, fila, minio, dns, smtp), Estado, Alertas
+├── app/Support/Monitoramento/   Sondas (api, mariadb, redis, fila, minio, dns, smtp), Estado, Alertas, Recursos
 ├── app/Console/Commands/        monitoramento:coletar (1/min) e monitoramento:carga (teste de carga)
-├── app/Http/Controllers/        MonitoramentoController: painel, estado, série e /metrics
-├── resources/views/             monitoramento.blade.php (painel) e e-mail de alerta
+├── app/Http/Controllers/        MonitoramentoController: painel, dados, recursos e /metrics
+├── resources/views/             monitoramento.blade.php (painel: serviços, recursos, incidentes e cores) e e-mail de alerta
 ├── config/monitoramento.php     serviços, limites de latência, quem recebe alerta
 ├── tests/Feature/               testes (PHPUnit)
 ├── docker/prometheus.yml        coleta o /metrics do app
@@ -101,7 +101,7 @@ make zerar        # para e apaga os volumes
 - **Nível:** abaixo de 500 ms é normal, acima vira **atenção**, acima de 2000 ms ou falha total vira **crítico**. Conexões do banco acima de 80%, jobs falhos acima de 10 e fila pendente acima de 1000 também viram atenção.
 - **Alerta:** o nível só muda depois de 2 coletas seguidas (evita e-mail por oscilação de 1 minuto); a volta ao normal é imediata. Cada mudança abre ou fecha um incidente e manda e-mail (`MONITORAMENTO_ALERTA_EMAILS`) e webhook opcional.
 - **Métricas:** `GET /api/monitoramento/metrics` (token Bearer `MONITORAMENTO_METRICS_TOKEN`, padrão `demo` no compose) em formato Prometheus.
-- **Painel:** só abre com `APP_ENV=local`, porque não tem login.
+- **Painel:** só abre com `APP_ENV=local`, porque não tem login. Mostra o pior serviço primeiro, a latência por serviço (o gráfico quebra onde a coleta parou e marca "Sem coleta"), os incidentes e as cores dos status (ficam salvas no navegador). A aba **Recursos** (CPU/memória) só aparece quando o servidor consegue ler `docker stats` ou os processos.
 
 ## Observações
 
